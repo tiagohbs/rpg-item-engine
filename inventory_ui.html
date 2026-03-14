@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventário — RPG Item Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --leather-dark: #2a1a0e;
+    --leather-mid: #3d2510;
+    --leather-warm: #5c3518;
+    --leather-tan: #8b5e3c;
+    --leather-light: #a67c52;
+    --leather-highlight: #c4975a;
+    --rope-brown: #6b4c2a;
+    --rope-light: #9b7040;
+    --stitch-gold: #c8a84b;
+    --stitch-dark: #8b6914;
+    --ink-dark: #1a0f06;
+    --ink-mid: #2d1a0a;
+    --text-primary: #e8d5b0;
+    --text-secondary: #c4a882;
+    --text-muted: #8b7355;
+    --rarity-comum: #a0a0a0;
+    --rarity-incomum: #4caf50;
+    --rarity-raro: #2196f3;
+    --rarity-epico: #9c27b0;
+    --rarity-lendario: #ff9800;
+    --shadow-deep: rgba(0,0,0,0.8);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background-color: var(--leather-dark);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E"),
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 28px,
+        rgba(0,0,0,0.15) 28px,
+        rgba(0,0,0,0.15) 30px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        transparent,
+        transparent 28px,
+        rgba(0,0,0,0.1) 28px,
+        rgba(0,0,0,0.1) 30px
+      );
+    font-family: 'IM Fell English', serif;
+    color: var(--text-primary);
+    min-height: 100vh;
+  }
+
+  /* ── BORDA DE CORDA TRANÇADA ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1000;
+    border: 18px solid transparent;
+    border-image: repeating-linear-gradient(
+      45deg,
+      var(--rope-brown) 0px,
+      var(--rope-brown) 6px,
+      var(--rope-light) 6px,
+      var(--rope-light) 12px,
+      var(--leather-warm) 12px,
+      var(--leather-warm) 18px,
+      var(--rope-brown) 18px,
+      var(--rope-brown) 24px
+    ) 18;
+    box-shadow:
+      inset 0 0 60px rgba(0,0,0,0.6),
+      inset 0 0 120px rgba(0,0,0,0.3);
+  }
+
+  /* ── COSTURA DECORATIVA ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 22px;
+    pointer-events: none;
+    z-index: 999;
+    border: 2px dashed var(--stitch-gold);
+    opacity: 0.4;
+    box-shadow: 0 0 0 1px rgba(200,168,75,0.1);
+  }
+
+  /* ── HEADER ── */
+  .header {
+    text-align: center;
+    padding: 48px 40px 32px;
+    position: relative;
+  }
+
+  .header-ornament {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 16px;
+  }
+
+  .header-ornament .line {
+    height: 2px;
+    width: 120px;
+    background: linear-gradient(90deg, transparent, var(--stitch-gold), transparent);
+  }
+
+  .header-ornament .diamond {
+    width: 10px;
+    height: 10px;
+    background: var(--stitch-gold);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px var(--stitch-gold);
+  }
+
+  .header h1 {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    color: var(--stitch-gold);
+    text-shadow:
+      0 0 20px rgba(200,168,75,0.5),
+      2px 2px 4px rgba(0,0,0,0.8);
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+  }
+
+  .header p {
+    font-family: 'IM Fell English', serif;
+    font-style: italic;
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin-top: 8px;
+  }
+
+  /* ── LAYOUT PRINCIPAL ── */
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 40px 60px;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+
+  /* ── PAINEL LATERAL ── */
+  .panel {
+    background:
+      linear-gradient(135deg, var(--leather-mid) 0%, var(--leather-dark) 100%);
+    border: 1px solid var(--leather-tan);
+    border-radius: 4px;
+    box-shadow:
+      0 8px 32px var(--shadow-deep),
+      inset 0 1px 0 rgba(200,168,75,0.2),
+      inset 0 -1px 0 rgba(0,0,0,0.5);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--stitch-gold), transparent);
+  }
+
+  .panel-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid rgba(139,94,60,0.4);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel-header .icon { font-size: 1.1rem; }
+
+  .panel-header h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--stitch-gold);
+  }
+
+  .panel-body { padding: 24px; }
+
+  /* ── FORMULÁRIO ── */
+  .form-group { margin-bottom: 18px; }
+
+  .form-group label {
+    display: block;
+    font-family: 'Cinzel', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .form-group select,
+  .form-group input {
+    width: 100%;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--leather-tan);
+    border-radius: 3px;
+    color: var(--text-primary);
+    padding: 10px 14px;
+    font-family: 'IM Fell English', serif;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+  }
+
+  .form-group select:focus,
+  .form-group input:focus {
+    border-color: var(--stitch-gold);
+    box-shadow: 0 0 0 2px rgba(200,168,75,0.15);
+  }
+
+  .form-group select option { background: var(--leather-dark); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ── BOTÃO ── */
+  .btn-forge {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--leather-warm), var(--rope-brown));
+    border: 1px solid var(--stitch-gold);
+    border-radius: 3px;
+    color: var(--stitch-gold);
+    font-family: 'Cinzel', serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .btn-forge:hover {
+    background: linear-gradient(135deg, var(--leather-tan), var(--leather-warm));
+    box-shadow: 0 0 16px rgba(200,168,75,0.3);
+  }
+
+  .btn-forge:active { transform: translateY(1px); }
+
+  .btn-forge.loading {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  .btn-forge.loading::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    animation: shimmer 1.2s infinite;
+  }
+
+  @keyframes shimmer {
+    to { left: 100%; }
+  }
+
+  /* ── FILTROS ── */
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .filter-chip {
+    padding: 5px 12px;
+    border: 1px solid var(--leather-tan);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .filter-chip:hover,
+  .filter-chip.active {
+    background: rgba(200,168,75,0.15);
+    border-color: var(--stitch-gold);
+    color: var(--stitch-gold);
+  }
+
+  /* ── GALERIA ── */
+  .gallery-area { min-height: 400px; }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 20px;
+  }
+
+  /* ── CARD DE ITEM ── */
+  .item-card {
+    background: linear-gradient(160deg, var(--leather-mid), var(--leather-dark));
+    border: 1px solid var(--leather-tan);
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    position: relative;
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .item-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px var(--shadow-deep);
+    border-color: var(--stitch-gold);
+  }
+
+  .item-card .rarity-bar {
+    height: 3px;
+    width: 100%;
+  }
+
+  .item-card .item-image {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: var(--ink-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+    color: var(--text-muted);
+  }
+
+  .item-card .item-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .item-card .item-info {
+    padding: 14px 16px;
+  }
+
+  .item-card .item-name {
+    font-family: 'Cinzel', serif;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .item-card .item-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .item-card .item-type {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  .rarity-badge {
+    font-family: 'Cinzel', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 2px;
+    border: 1px solid currentColor;
+  }
+
+  .tags-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .tag {
+    font-size: 0.6rem;
+    padding: 1px 6px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--leather-tan);
+    border-radius: 2px;
+    color: var(--text-muted);
+    font-family: 'Cinzel', serif;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── RARIDADES ── */
+  .r-Comum { color: var(--rarity-comum); }
+  .r-Incomum { color: var(--rarity-incomum); }
+  .r-Raro { color: var(--rarity-raro); }
+  .r-Épico, .r-Epico { color: var(--rarity-epico); }
+  .r-Lendário, .r-Lendario { color: var(--rarity-lendario); }
+  .bg-Comum { background: var(--rarity-comum); }
+  .bg-Incomum { background: var(--rarity-incomum); }
+  .bg-Raro { background: var(--rarity-raro); }
+  .bg-Épico, .bg-Epico { background: var(--rarity-epico); }
+  .bg-Lendário, .bg-Lendario { background: var(--rarity-lendario); }
+
+  /* ── MODAL DE DETALHES ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: linear-gradient(135deg, var(--leather-mid), var(--leather-dark));
+    border: 1px solid var(--leather-tan);
+    border-radius: 6px;
+    max-width: 800px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    position: relative;
+    animation: modalIn 0.3s ease;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.9);
+  }
+
+  .modal::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--stitch-gold), transparent);
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: none;
+    border: 1px solid var(--leather-tan);
+    color: var(--text-muted);
+    width: 32px; height: 32px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    z-index: 10;
+  }
+
+  .modal-close:hover { color: var(--stitch-gold); border-color: var(--stitch-gold); }
+
+  .modal-content { display: grid; grid-template-columns: 280px 1fr; gap: 0; }
+
+  .modal-image-col {
+    border-right: 1px solid var(--leather-tan);
+    padding: 32px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .modal-image {
+    width: 220px;
+    height: 220px;
+    object-fit: cover;
+    border: 2px solid var(--leather-tan);
+    border-radius: 4px;
+    background: var(--ink-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 4rem;
+    color: var(--text-muted);
+    overflow: hidden;
+  }
+
+  .modal-image img { width: 100%; height: 100%; object-fit: cover; }
+
+  .modal-info-col { padding: 32px; }
+
+  .modal-rarity-name {
+    margin-bottom: 4px;
+    font-size: 0.7rem;
+    font-family: 'Cinzel', serif;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .modal-name {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 1.3rem;
+    color: var(--text-primary);
+    line-height: 1.3;
+    margin-bottom: 12px;
+  }
+
+  .modal-description {
+    font-style: italic;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    font-size: 0.9rem;
+    padding: 12px 0;
+    border-top: 1px solid rgba(139,94,60,0.3);
+    border-bottom: 1px solid rgba(139,94,60,0.3);
+    margin-bottom: 16px;
+  }
+
+  .modal-section-title {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--stitch-gold);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .modal-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--stitch-gold), transparent);
+    opacity: 0.4;
+  }
+
+  .attributes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .attr-item {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(139,94,60,0.3);
+    border-radius: 3px;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .attr-name {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    text-transform: capitalize;
+  }
+
+  .attr-value {
+    font-family: 'Cinzel', serif;
+    font-size: 0.9rem;
+    color: var(--stitch-gold);
+    font-weight: 600;
+  }
+
+  .special-attr {
+    background: rgba(156,39,176,0.1);
+    border: 1px solid rgba(156,39,176,0.3);
+    border-radius: 3px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .special-attr::before {
+    content: '★ ';
+    color: var(--rarity-epico);
+  }
+
+  .memory-box {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(139,94,60,0.4);
+    border-radius: 3px;
+    padding: 12px;
+    margin-bottom: 20px;
+  }
+
+  .memory-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 0.82rem;
+    border-bottom: 1px solid rgba(139,94,60,0.15);
+  }
+
+  .memory-row:last-child { border-bottom: none; }
+
+  .memory-row .label { color: var(--text-muted); font-style: italic; }
+  .memory-row .value { color: var(--text-primary); font-family: 'Cinzel', serif; font-size: 0.75rem; }
+
+  .provenance-box {
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(139,94,60,0.3);
+    border-radius: 3px;
+    padding: 12px;
+    font-size: 0.8rem;
+  }
+
+  .prov-row {
+    display: flex;
+    gap: 8px;
+    padding: 3px 0;
+    color: var(--text-secondary);
+  }
+
+  .prov-row .label { color: var(--text-muted); font-style: italic; min-width: 80px; }
+
+  /* ── RESSONÂNCIA ── */
+  .resonance-section { margin-top: 20px; }
+
+  .resonance-form { display: flex; gap: 8px; margin-bottom: 12px; }
+
+  .resonance-select {
+    flex: 1;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--leather-tan);
+    border-radius: 3px;
+    color: var(--text-primary);
+    padding: 8px 12px;
+    font-family: 'IM Fell English', serif;
+    font-size: 0.9rem;
+    outline: none;
+  }
+
+  .btn-small {
+    padding: 8px 16px;
+    background: linear-gradient(135deg, var(--leather-warm), var(--rope-brown));
+    border: 1px solid var(--stitch-gold);
+    border-radius: 3px;
+    color: var(--stitch-gold);
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn-small:hover { box-shadow: 0 0 10px rgba(200,168,75,0.3); }
+
+  .resonance-result {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(139,94,60,0.4);
+    border-radius: 3px;
+    padding: 12px;
+    display: none;
+  }
+
+  .resonance-result.visible { display: block; animation: fadeIn 0.3s ease; }
+
+  .resonance-coef {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 2rem;
+    text-align: center;
+    margin: 8px 0;
+  }
+
+  .resonance-desc {
+    font-style: italic;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* ── ESTADO VAZIO / LOADING ── */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+  }
+
+  .empty-state .icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; }
+  .empty-state p { font-style: italic; font-size: 0.95rem; }
+
+  .loading-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+  }
+
+  .loading-dots { display: inline-flex; gap: 6px; margin-top: 16px; }
+
+  .loading-dots span {
+    width: 8px; height: 8px;
+    background: var(--stitch-gold);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+  }
+
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    background: var(--leather-mid);
+    border: 1px solid var(--stitch-gold);
+    border-radius: 4px;
+    padding: 12px 20px;
+    color: var(--text-primary);
+    font-family: 'Cinzel', serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    z-index: 3000;
+    display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    animation: slideUp 0.3s ease;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--leather-dark); }
+  ::-webkit-scrollbar-thumb { background: var(--leather-tan); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--stitch-gold); }
+
+  @media (max-width: 900px) {
+    .container { grid-template-columns: 1fr; padding: 0 20px 40px; }
+    .modal-content { grid-template-columns: 1fr; }
+    .modal-image-col { border-right: none; border-bottom: 1px solid var(--leather-tan); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-ornament">
+    <div class="line"></div>
+    <div class="diamond"></div>
+    <div class="line"></div>
+  </div>
+  <h1>Grimório de Inventário</h1>
+  <p>RPG Item Engine — Forja & Memória</p>
+</div>
+
+<div class="container">
+
+  <!-- PAINEL DE FORJA -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="icon">⚒</span>
+        <h2>Forjar Novo Item</h2>
+      </div>
+      <div class="panel-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Tipo</label>
+            <select id="itemType">
+              <option>espada</option>
+              <option>adaga</option>
+              <option>arco</option>
+              <option>cajado</option>
+              <option>machado</option>
+              <option>lança</option>
+              <option>armadura</option>
+              <option>elmo</option>
+              <option>escudo</option>
+              <option>anel</option>
+              <option>amuleto</option>
+              <option>poção</option>
+              <option>grimório</option>
+              <option>relíquia</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Raridade</label>
+            <select id="itemRarity">
+              <option>Comum</option>
+              <option>Incomum</option>
+              <option>Raro</option>
+              <option selected>Épico</option>
+              <option>Lendário</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Fonte</label>
+          <select id="itemSource" onchange="updateSourceFields()">
+            <option value="drop">Drop de Monstro</option>
+            <option value="bau">Baú</option>
+            <option value="evento">Evento</option>
+            <option value="ferreiro_jogador">Ferreiro Jogador</option>
+            <option value="ferreiro_npc">NPC Ferreiro</option>
+          </select>
+        </div>
+
+        <div id="sourceFields">
+          <div class="form-group" id="fieldCreature">
+            <label>Criatura</label>
+            <input type="text" id="sourcCreature" placeholder="Ex: Dragão de Fogo Ancião">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Local no Mundo</label>
+          <input type="text" id="location" placeholder="Ex: Montanhas de Cinza">
+        </div>
+
+        <div class="form-group">
+          <label>Data no Mundo</label>
+          <input type="text" id="worldDate" placeholder="Ex: Era das Cinzas, Dia 312">
+        </div>
+
+        <button class="btn-forge" id="forgeBtn" onclick="forgeItem()">
+          ⚔ Forjar Item
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GALERIA -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="icon">📜</span>
+        <h2>Inventário</h2>
+      </div>
+      <div class="panel-body">
+        <div class="filter-row" id="filterRow">
+          <button class="filter-chip active" onclick="filterItems('all', this)">Todos</button>
+          <button class="filter-chip" onclick="filterItems('Comum', this)">Comum</button>
+          <button class="filter-chip" onclick="filterItems('Incomum', this)">Incomum</button>
+          <button class="filter-chip" onclick="filterItems('Raro', this)">Raro</button>
+          <button class="filter-chip" onclick="filterItems('Épico', this)">Épico</button>
+          <button class="filter-chip" onclick="filterItems('Lendário', this)">Lendário</button>
+        </div>
+        <div class="gallery-area" id="gallery">
+          <div class="loading-state">
+            <p style="font-style:italic; font-size:0.9rem;">Carregando o grimório...</p>
+            <div class="loading-dots">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE DETALHES -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOnOverlay(event)">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-content" id="modalContent"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'http://127.0.0.1:8000';
+let allItems = [];
+let activeFilter = 'all';
+
+const CLASSES = [
+  'Guerreiro','Paladino','Bárbaro','Mago','Feiticeiro',
+  'Bruxo','Necromante','Druida','Ranger','Ladino','Clérigo','Monge','Ferreiro'
+];
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3000);
+}
+
+function updateSourceFields() {
+  const source = document.getElementById('itemSource').value;
+  const container = document.getElementById('sourceFields');
+  const map = {
+    drop: `<div class="form-group"><label>Criatura</label><input type="text" id="sourcCreature" placeholder="Ex: Dragão de Fogo Ancião"></div>`,
+    bau: '',
+    evento: `<div class="form-group"><label>Nome do Evento</label><input type="text" id="eventName" placeholder="Ex: Eclipse Sangrento de Vel'Shar"></div>`,
+    ferreiro_jogador: `
+      <div class="form-row">
+        <div class="form-group"><label>Nome do Ferreiro</label><input type="text" id="smithName" placeholder="Nome"></div>
+        <div class="form-group"><label>Reputação</label><input type="number" id="smithRep" placeholder="0" min="0"></div>
+      </div>
+      <div class="form-group"><label>Materiais (separados por vírgula)</label><input type="text" id="materials" placeholder="Ex: Escama de Dragão, Osso de Wraith"></div>`,
+    ferreiro_npc: `<div class="form-group"><label>Nome do NPC</label><input type="text" id="smithName" placeholder="Ex: Aldric, o Ferreiro Cinza"></div>`
+  };
+  container.innerHTML = map[source] || '';
+}
+
+function getRarityClass(r) {
+  return r.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function buildItemCard(item) {
+  const r = item.rarity;
+  const rc = getRarityClass(r);
+  const card = document.createElement('div');
+  card.className = 'item-card';
+  card.dataset.rarity = r;
+  card.onclick = () => openModal(item.id);
+
+  const imgHtml = item.image_url
+    ? `<img src="${item.image_url}" alt="${item.name}" loading="lazy">`
+    : `<div style="width:100%;aspect-ratio:1;background:var(--ink-dark);display:flex;align-items:center;justify-content:center;font-size:3rem;">⚔</div>`;
+
+  const tags = (item.attribute_tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+
+  card.innerHTML = `
+    <div class="rarity-bar bg-${rc}"></div>
+    <div class="item-image">${imgHtml}</div>
+    <div class="item-info">
+      <div class="item-name">${item.name}</div>
+      <div class="item-meta">
+        <span class="item-type">${item.item_type}</span>
+        <span class="rarity-badge r-${rc}">${r}</span>
+      </div>
+      <div class="tags-row">${tags}</div>
+    </div>`;
+  return card;
+}
+
+async function loadItems(rarity = null) {
+  const gallery = document.getElementById('gallery');
+  gallery.innerHTML = `<div class="loading-state"><p style="font-style:italic;font-size:0.9rem;">Carregando itens...</p><div class="loading-dots"><span></span><span></span><span></span></div></div>`;
+
+  try {
+    const url = rarity && rarity !== 'all'
+      ? `${API}/items?rarity=${encodeURIComponent(rarity)}`
+      : `${API}/items`;
+    const res = await fetch(url);
+    const data = await res.json();
+    allItems = data.items || [];
+    renderGallery(allItems);
+  } catch(e) {
+    gallery.innerHTML = `<div class="empty-state"><div class="icon">⚠</div><p>Não foi possível conectar ao servidor.<br><em>Verifique se o uvicorn está rodando.</em></p></div>`;
+  }
+}
+
+function renderGallery(items) {
+  const gallery = document.getElementById('gallery');
+  if (!items.length) {
+    gallery.innerHTML = `<div class="empty-state"><div class="icon">📜</div><p>Nenhum item encontrado.<br><em>Forje o primeiro item usando o painel ao lado.</em></p></div>`;
+    return;
+  }
+  gallery.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'gallery-grid';
+  items.forEach(item => grid.appendChild(buildItemCard(item)));
+  gallery.appendChild(grid);
+}
+
+function filterItems(rarity, btn) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  activeFilter = rarity;
+  loadItems(rarity === 'all' ? null : rarity);
+}
+
+async function forgeItem() {
+  const btn = document.getElementById('forgeBtn');
+  btn.classList.add('loading');
+  btn.textContent = '⏳ Forjando...';
+  btn.disabled = true;
+
+  const source = document.getElementById('itemSource').value;
+  const body = {
+    item_type: document.getElementById('itemType').value,
+    rarity: document.getElementById('itemRarity').value,
+    source,
+    location: document.getElementById('location').value || null,
+    world_date: document.getElementById('worldDate').value || null,
+  };
+
+  if (source === 'drop') body.source_creature = document.getElementById('sourcCreature')?.value || null;
+  if (source === 'evento') body.event_name = document.getElementById('eventName')?.value || null;
+  if (source === 'ferreiro_jogador' || source === 'ferreiro_npc') {
+    body.smith_name = document.getElementById('smithName')?.value || null;
+    if (source === 'ferreiro_jogador') {
+      body.smith_reputation = parseInt(document.getElementById('smithRep')?.value) || 0;
+      const mats = document.getElementById('materials')?.value;
+      body.materials = mats ? mats.split(',').map(m => m.trim()) : null;
+    }
+  }
+
+  try {
+    const res = await fetch(`${API}/items/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) throw new Error('Erro na geração');
+    const item = await res.json();
+    showToast(`✦ ${item.name} forjado com sucesso`);
+    await loadItems(activeFilter === 'all' ? null : activeFilter);
+    openModal(item.id);
+  } catch(e) {
+    showToast('⚠ Erro ao forjar item. Verifique o servidor.');
+  }
+
+  btn.classList.remove('loading');
+  btn.textContent = '⚔ Forjar Item';
+  btn.disabled = false;
+}
+
+async function openModal(itemId) {
+  document.getElementById('modalContent').innerHTML = `
+    <div style="grid-column:1/-1;padding:60px;text-align:center;">
+      <div class="loading-dots" style="justify-content:center;">
+        <span></span><span></span><span></span>
+      </div>
+    </div>`;
+  document.getElementById('modalOverlay').classList.add('open');
+
+  try {
+    const res = await fetch(`${API}/items/${itemId}`);
+    const data = await res.json();
+    renderModal(data);
+  } catch(e) {
+    document.getElementById('modalContent').innerHTML = `<div style="padding:40px;color:var(--text-muted);font-style:italic;">Erro ao carregar item.</div>`;
+  }
+}
+
+function renderModal(data) {
+  const item = data.item;
+  const prov = data.provenance || {};
+  const mem = data.combat_memory || {};
+  const r = item.rarity;
+  const rc = getRarityClass(r);
+
+  const attrs = item.attributes || {};
+  const baseAttrs = Object.entries(attrs).filter(([k]) => !k.startsWith('especial'));
+  const specialAttrs = Object.entries(attrs).filter(([k]) => k.startsWith('especial'));
+
+  const imgHtml = item.image_url
+    ? `<img src="${item.image_url}" alt="${item.name}">`
+    : `<div style="width:220px;height:220px;background:var(--ink-dark);display:flex;align-items:center;justify-content:center;font-size:4rem;border:2px solid var(--leather-tan);border-radius:4px;">⚔</div>`;
+
+  const classOptions = CLASSES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+  const materialsHtml = prov.materials?.length
+    ? `<div class="prov-row"><span class="label">Materiais</span><span>${prov.materials.join(', ')}</span></div>` : '';
+
+  document.getElementById('modalContent').innerHTML = `
+    <div class="modal-image-col">
+      <div class="modal-image">${imgHtml}</div>
+      <div class="rarity-badge r-${rc}" style="font-size:0.75rem;padding:4px 12px;">${r}</div>
+      <div class="tags-row" style="justify-content:center;">
+        ${(item.attribute_tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="modal-info-col">
+      <div class="modal-rarity-name r-${rc}">${r} · ${item.item_type}</div>
+      <div class="modal-name">${item.name}</div>
+      <div class="modal-description">${item.description}</div>
+
+      <div class="modal-section-title">Atributos</div>
+      <div class="attributes-grid">
+        ${baseAttrs.map(([k,v]) => `
+          <div class="attr-item">
+            <span class="attr-name">${k}</span>
+            <span class="attr-value">${typeof v === 'number' ? v : '—'}</span>
+          </div>`).join('')}
+      </div>
+
+      ${specialAttrs.length ? `
+        <div class="modal-section-title">Atributos Especiais</div>
+        ${specialAttrs.map(([,v]) => `<div class="special-attr">${v}</div>`).join('')}
+      ` : ''}
+
+      <div class="modal-section-title">Memória de Combate</div>
+      <div class="memory-box">
+        <div class="memory-row"><span class="label">Alvo</span><span class="value">${mem.target||'—'}</span></div>
+        <div class="memory-row"><span class="label">Estágio</span><span class="value">${mem.stage||'Latente'}</span></div>
+        <div class="memory-row"><span class="label">Abates</span><span class="value">${mem.kill_count||0}</span></div>
+        <div class="memory-row"><span class="label">Bônus</span><span class="value">+${mem.bonus_percent||0}%</span></div>
+      </div>
+
+      <div class="modal-section-title">Proveniência</div>
+      <div class="provenance-box">
+        <div class="prov-row"><span class="label">Fonte</span><span>${prov.source||'—'}</span></div>
+        ${prov.creator_name ? `<div class="prov-row"><span class="label">Criador</span><span>${prov.creator_name}</span></div>` : ''}
+        ${prov.location ? `<div class="prov-row"><span class="label">Local</span><span>${prov.location}</span></div>` : ''}
+        ${prov.world_date ? `<div class="prov-row"><span class="label">Data</span><span>${prov.world_date}</span></div>` : ''}
+        ${materialsHtml}
+      </div>
+
+      <div class="resonance-section">
+        <div class="modal-section-title">Calcular Ressonância</div>
+        <div class="resonance-form">
+          <select class="resonance-select" id="resonanceClass">
+            ${classOptions}
+          </select>
+          <button class="btn-small" onclick="calcResonance('${item.id}', '${item.rarity}')">Calcular</button>
+        </div>
+        <div class="resonance-result" id="resonanceResult"></div>
+      </div>
+    </div>`;
+}
+
+async function calcResonance(itemId, rarity) {
+  const cls = document.getElementById('resonanceClass').value;
+  const result = document.getElementById('resonanceResult');
+  result.classList.remove('visible');
+  result.innerHTML = `<div style="text-align:center;padding:12px;"><div class="loading-dots" style="justify-content:center;"><span></span><span></span><span></span></div></div>`;
+  result.classList.add('visible');
+
+  try {
+    const res = await fetch(`${API}/items/${itemId}/equip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bearer_id: 'ui_preview', bearer_name: 'Prévia UI', bearer_class: cls })
+    });
+    const data = await res.json();
+    const r = data.resonance;
+    const coef = r.resonance_coefficient;
+    const color = coef >= 0.7 ? '#4caf50' : coef >= 0.3 ? '#ff9800' : coef >= 0 ? '#9e9e9e' : '#f44336';
+
+    result.innerHTML = `
+      <div class="resonance-coef" style="color:${color};">${coef > 0 ? '+' : ''}${(coef * 100).toFixed(0)}%</div>
+      <div class="resonance-desc">${r.resonance_description}</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+        ${(r.active_tags||[]).map(t=>`<span class="tag" style="border-color:#4caf50;color:#4caf50;">✓ ${t}</span>`).join('')}
+        ${(r.inactive_tags||[]).map(t=>`<span class="tag" style="border-color:#f44336;color:#f44336;">✗ ${t}</span>`).join('')}
+      </div>`;
+  } catch(e) {
+    result.innerHTML = `<div style="color:var(--text-muted);font-style:italic;text-align:center;padding:8px;">Erro ao calcular ressonância.</div>`;
+  }
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function closeModalOnOverlay(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// Inicializar
+loadItems();
+</script>
+</body>
+</html>
