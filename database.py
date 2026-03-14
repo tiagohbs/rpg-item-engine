@@ -128,7 +128,9 @@ def update_combat_memory(item_id: str, kill_count: int) -> bool:
 
 def list_items(rarity: str = None, item_type: str = None) -> list:
     try:
-        query = supabase.table("items").select("id, name, item_type, rarity, attribute_tags")
+        query = supabase.table("items").select(
+            "id, name, item_type, rarity, attribute_tags, image_url"
+        )
         if rarity:
             query = query.eq("rarity", rarity)
         if item_type:
