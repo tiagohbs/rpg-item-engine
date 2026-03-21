@@ -1,0 +1,19 @@
+# RPG Item Engine — Dependências Python
+# Instalar com: pip install -r requirements.txt
+
+# API REST
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pydantic>=2.9.0
+
+# Google Gemini (geração de texto e imagens)
+google-genai>=0.8.0
+
+# Supabase (banco de dados e storage)
+supabase>=2.10.0
+
+# HTTP requests (geração de imagens via Hugging Face)
+requests>=2.32.0
+
+# Variáveis de ambiente
+python-dotenv>=1.0.0
